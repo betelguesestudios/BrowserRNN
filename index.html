@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<p>browser based rnn</p>
+
+<p>training data</p>
+<textarea id="ledata">hello world hello world etc</textarea>
+<button>train!</button>
+<hr>
+<p>context</p>
+<textarea id="context">hello</textarea>
+
+<button onclick="runny()">train & generate!</button>
+<div id="output">click the button to train pls</div>
+
+<script>
+let chartoidx = {};
+let idxtochar = {};
+let vocabsize = 0;
+
+function preproccess(inpu) {
+    const uniquechars = Array.from(new Set(inpu))
+    vocabsize = uniquechars.length
+    chartoidx = {};
+    idxtochar = {};
+    uniquechars.forEach((char, index) => {
+        chartoidx[char] = index
+        idxtochar[index] = char
+    })
+}
+
+class browserrnn {
+    constructor(vocabsize, hiddensize = 20) {
+        this.hiddensize = hiddensize
+        this.vocabsize = vocabsize
+        this.wxh = Array.from({length: hiddensize}, () => Array(vocabsize).fill(0).map(() => Math.random() - 0.5) * 0.1)
+        this.whh = Array.from({length: hiddensize}, () => Array(hiddensize).fill(0).map(() => Math.random() - 0.5) * 0.1)
+        this.why = Array.from({length: vocabsize}, () => Array(hiddensize).fill(0).map(() => Math.random() - 0.5) * 0.1)
+        this.bh = new Array(hiddensize).fill(0)
+        this.by = new Array(vocabsize).fill(0)
+    }
+
+    forward(hprev, xidx) {
+        let h = [...this.bh];
+        for (let i = 0; i < this.hiddensize; i++) {
+            h[i] += this.wxh[i][xidx];
+            for (let j = 0; j < this.hiddensize; j++) {
+                h[i] += this.whh[i][j] * hprev[j]
+            }
+            h[i] = Math.tanh(h[i])
+        }
+
+        let y = [...this.by]
+        for (let i = 0; i < this.vocabsize; i++) {
+            for (let j = 0; j < this.hiddensize; j++) {
+                y[i] += this.why[i][j] * h[j]
+            }
+        }
+
+        let expy = y.map(Math.exp)
+        let sumexpy = expy.reduce((a, b) => a + b, 0)
+        let probs = expy.map(val => val / sumexpy)
+        return {h, probs}
+    }
+}
+
+function generatetext(model, context, length = 50) {
+    let h = new Array(model.hiddensize).fill(0)
+    let currentchar = context[0];
+    for (let t = 0; t < context.length; t++) {
+        let xidx = chartoidx[context[t]] || 0;
+        let step = model.forward(h, xidx);
+        h = step.h;
+        currentchar = context[t];
+    }
+    let result = context;
+    for (let t = 0; t < length; t++) {
+        let xidx = chartoidx[currentchar] || 0;
+        let step = model.forward(h, xidx);
+        h = step.h;
+        
+        let r = Math.random();
+        let cumulitiveprob = 0;
+        let nextidx = 0;
+        for (let i = 0; i < step.probs.length; i++) {
+            cumulitiveprob += step.probs[i];
+            if (r <= cumulitiveprob) {
+                nextidx = i; 
+                break;
+            }
+        }
+        currentchar = idxtochar[nextidx] || " ";
+        result += currentchar;
+    }
+    return result;
+}
+
+function runny() {
+    const textin = document.getElementById("ledata").value;
+    const context = document.getElementById("context").value;
+
+    if (textin.length < 2) {
+        document.getElementById("output").innerText = "pls make training data longer";
+        return;
+    }
+
+    preproccess(textin + context); 
+    const rnn = new browserrnn(vocabsize, 16);
+    
+    const generatedtext = generatetext(rnn, context, 50);
+    document.getElementById("output").innerText = generatedtext;
+}
+</script>
