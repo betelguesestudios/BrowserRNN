@@ -1,46 +1,109 @@
 <!DOCTYPE html>
 <head>
     <title>BrowserRNN</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech&display=swap" rel="stylesheet">
     <style>
+        body{
+            background-color: rgb(7, 53, 48);
+        }
         p{
             text-align: center;
+            font-family: "Share Tech", sans-serif;
+            color: white;
         }
         .output{
             text-align: center;
+            font-family: "Share Tech", sans-serif;
+            color: white;
+        }
+        details{
+            text-align: center;
+            font-family: "Share Tech", sans-serif;
+            color: white;
+        }
+        h1{
+            text-align: center;
+            font-family: "Share Tech", sans-serif;
+            color: white;
+        }
+        button{
+            font-family: "Share Tech", sans-serif;
+            border-radius: 0px;
+            padding: 10px;
         }
     </style>
 </head>
 <body>
-    <p>BrowserRNN</p>
-    <p>training data</p>
+    <h1>BrowserRNN</h1>
+    <strong><details>
+        <summary>What is this?</summary>
+        <p>A RNN (Recurrent Neural Network) is a type of AI model that you can train from scratch that is very good at making text! In this demo, you can train, import, export, and use RNNs in your browser!</p>
+        <p>Warning: It may not work on older devices that don't support JS or are just generally laggy</p>
+    </details></strong>
+    <strong>
+        <details>
+            <summary>What does everything do?</summary>
+            <p>Training data: What the AI learns off</p>
+            <p>Epochs: How many times the AI goes over the training data (the more epochs, the smarter it is! but it takes longer to train)</p>
+            <p>Train model: Start training. It will train over the model unless reset everything is pressed to reset the model</p>
+            <p>Export model: Export the entire model to share with your friends!</p>
+            <p>Import model: Import a model from your friends</p>
+            <p>Reset everything: Resets the entire model</p>
+            <p>Context: The "prompt" for the model. The AI will continue whatever you put here</p>
+            <p>Generate text: Makes the model run using context.</p>
+            <button onclick="presett()">Use example training data and prompt</button>
+            <p>If the example from the button looks like garbage, train it more! Write more questions and answers!</p>
+        </details>
+    </strong>
+    <strong>
+        <details>
+            <summary>Extra things</summary>
+            <p>If the AI says &lt;eot&gt;, it will stop the message. This is useful if you have a training prompt like "What is 1+1? 2! &lt;eot&gt; What is 2+2? 4! &lt;eot&gt;"</p>
+        </details>
+    </strong>
+    <strong>
+        <details>
+            <summary>Who can use this?</summary>
+            <p>Everyone! Even if you have a terrible computer, you can still use this program! It even works on iphones!</p>
+        </details>
+    </strong>
+    <p>Training data</p>
     <p><textarea id="ledata" rows="4" cols="50">hello world hello world</textarea></p>
     <br>
     <p>
-        <label for="epoch-slider">epochs: <span id="epoch-value">300</span></label>
+        <label for="epoch-slider">Epochs: <span id="epoch-value">300</span></label>
         <input id="epoch-slider" type="range" min="50" max="1000" step="50" value="300" oninput="document.getElementById('epoch-value').innerText = this.value">
     </p>
-    <p><button onclick="trainlemodel()">train model</button></p>
+    <p><button onclick="trainlemodel()">Train model</button></p>
     <p>
-        <button onclick="exportlemodel()">export model</button>
+        <button onclick="exportlemodel()">Export model</button>
         <input id="model-file-input" type="file" accept=".json,application/json" style="display:none;" onchange="importmodelromfiels(event)">
-        <button onclick="document.getElementById('model-file-input').click()">import model</button>
-        <button onclick="resetmodelstate()">reset everything</button>
+        <button onclick="document.getElementById('model-file-input').click()">Import model</button>
+        <button onclick="resetmodelstate()">Reset everything</button>
     </p>
-    <progress id="training-progress" value="0" max="100" style="width:200px; display:none;"></progress>
-    <span id="loss-display" style="margin-left: 10px; font-family: monospace;"></span>
+    <p><progress id="training-progress" value="0" max="100" style="width:200px; display:none;"></progress>
+    <span id="loss-display" style='margin-left: 10px; font-family: "Share Tech", sans-serif; color: white;'></span></p>
     <hr>
-    <p>context</p>
+    <p>Context</p>
     <p><textarea id="context">hello</textarea></p>
     <br>
     <p><button onclick="generateText()">generate text</button></p>
-    <p><div id="output" style="text-align: center;">click train model with your data, then you can generate</div></p>
+    <p><div id="output" style='text-align: center; color: white; font-family: "Share Tech", sans-serif;'>click train model with your data, then you can generate</div></p>
 
 <script>
 let chartoidx = {};
 let idxtochar = {};
 let vocabsize = 0;
 let trainedrrn = null;
-
+function presett() {
+    const td = document.getElementById("ledata")
+    const prom = document.getElementById("context")
+    td.innerText = "What is 1+1? 2! <eot> What is 2+2? 4! <eot> What is 4+4? 8! <eot> What is 2+1? 3! <eot> What is 3+3? 6! <eot>"
+    prom.innerText = "What is 1+1?"
+    
+}
 function preproccess(inpu, preserveExisting = false) {
     const uniquechars = Array.from(new Set(inpu));
 
@@ -82,12 +145,12 @@ function resetmodelstate() {
     document.getElementById("loss-display").innerText = "";
 }
 
-function extendmodelvocabulary(newVocabsize) {
-    if (!trainedrrn || newVocabsize <= trainedrrn.vocabsize) {
+function extendmodelvocabulary(biggestvoclab) {
+    if (!trainedrrn || biggestvoclab <= trainedrrn.vocabsize) {
         return;
     }
 
-    const adgedvoclabsize = newVocabsize - trainedrrn.vocabsize;
+    const adgedvoclabsize = biggestvoclab - trainedrrn.vocabsize;
     const hiddenSize = trainedrrn.hiddensize;
 
     for (let i = 0; i < hiddenSize; i++) {
@@ -100,7 +163,7 @@ function extendmodelvocabulary(newVocabsize) {
         trainedrrn.by.push(0);
     }
 
-    trainedrrn.vocabsize = newVocabsize;
+    trainedrrn.vocabsize = biggestvoclab;
 }
 
 class browserrnn {
@@ -136,7 +199,7 @@ class browserrnn {
         
         return {h, probs};
     }
-    trainerstep(inputs, targets, learningRate = 0.05) {
+    trainerstep(inputs, targets, leanmingrate = 0.05) {
         let xs = {}, hs = {}, ys = {}, ps = {};
         hs[-1] = new Array(this.hiddensize).fill(0);
         let loss = 0;
@@ -192,18 +255,18 @@ class browserrnn {
         const clippy = 5;
         const  clipgradi = (g) => Math.max(Math.min(g,  clippy), - clippy);
         for (let i = 0; i < this.hiddensize; i++) {
-            this.bh[i] -= learningRate *  clipgradi(dbh[i]);
+            this.bh[i] -= leanmingrate *  clipgradi(dbh[i]);
             for (let j = 0; j < this.vocabsize; j++) {
-                this.wxh[i][j] -= learningRate *  clipgradi(dwxh[i][j]);
+                this.wxh[i][j] -= leanmingrate *  clipgradi(dwxh[i][j]);
             }
             for (let j = 0; j < this.hiddensize; j++) {
-                this.whh[i][j] -= learningRate *  clipgradi(dwhh[i][j]);
+                this.whh[i][j] -= leanmingrate *  clipgradi(dwhh[i][j]);
             }
         }
         for (let i = 0; i < this.vocabsize; i++) {
-            this.by[i] -= learningRate *  clipgradi(dby[i]);
+            this.by[i] -= leanmingrate *  clipgradi(dby[i]);
             for (let j = 0; j < this.hiddensize; j++) {
-                this.why[i][j] -= learningRate *  clipgradi(dwhy[i][j]);
+                this.why[i][j] -= leanmingrate *  clipgradi(dwhy[i][j]);
             }
         }
 
@@ -211,17 +274,23 @@ class browserrnn {
     }
 }
 
+function truncateAtEotMarker(text) {
+    const markerIndex = text.indexOf("<eot>");
+    return markerIndex === -1 ? text : text.slice(0, markerIndex);
+}
+
 function generatetext(model, context, length = 50) {
+    const safeacotnext = truncateAtEotMarker(context);
     let h = new Array(model.hiddensize).fill(0);
-    let currentchar = context[0];
+    let currentchar = safeacotnext[0] || " ";
     
-    for (let t = 0; t < context.length; t++) {
-        let xidx = chartoidx[context[t]] !== undefined ? chartoidx[context[t]] : 0;
+    for (let t = 0; t < safeacotnext.length; t++) {
+        let xidx = chartoidx[safeacotnext[t]] !== undefined ? chartoidx[safeacotnext[t]] : 0;
         let step = model.forward(h, xidx);
         h = step.h;
-        currentchar = context[t];
+        currentchar = safeacotnext[t];
     }
-    let result = context;
+    let result = safeacotnext;
     for (let t = 0; t < length; t++) {
         let xidx = chartoidx[currentchar] !== undefined ? chartoidx[currentchar] : 0;
         let step = model.forward(h, xidx);
@@ -239,6 +308,11 @@ function generatetext(model, context, length = 50) {
         }
         currentchar = idxtochar[nextidx] || " ";
         result += currentchar;
+
+        const stopIndex = result.indexOf("<eot>");
+        if (stopIndex !== -1) {
+            return result.slice(0, stopIndex);
+        }
     }
     return result;
 }
@@ -363,7 +437,7 @@ async function trainlemodel() {
 
 function generateText() {
     if (!trainedrrn) {
-        document.getElementById("output").innerText = "pls train it first";
+        document.getElementById("output").innerText = "pls train it first or import a model!";
         return;
     }
     const context = document.getElementById("context").value;
