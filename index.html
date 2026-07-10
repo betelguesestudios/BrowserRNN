@@ -1,79 +1,229 @@
 <!DOCTYPE html>
-<p>browser based rnn</p>
-
-<p>training data</p>
-<textarea id="ledata">hello world hello world etc</textarea>
-<button>train!</button>
-<hr>
-<p>context</p>
-<textarea id="context">hello</textarea>
-
-<button onclick="runny()">train & generate!</button>
-<div id="output">click the button to train pls</div>
+<head>
+    <title>BrowserRNN</title>
+    <style>
+        p{
+            text-align: center;
+        }
+        .output{
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <p>BrowserRNN</p>
+    <p>training data</p>
+    <p><textarea id="ledata" rows="4" cols="50">hello world hello world</textarea></p>
+    <br>
+    <p>
+        <label for="epoch-slider">epochs: <span id="epoch-value">300</span></label>
+        <input id="epoch-slider" type="range" min="50" max="1000" step="50" value="300" oninput="document.getElementById('epoch-value').innerText = this.value">
+    </p>
+    <p><button onclick="trainlemodel()">train model</button></p>
+    <p>
+        <button onclick="exportlemodel()">export model</button>
+        <input id="model-file-input" type="file" accept=".json,application/json" style="display:none;" onchange="importmodelromfiels(event)">
+        <button onclick="document.getElementById('model-file-input').click()">import model</button>
+        <button onclick="resetmodelstate()">reset everything</button>
+    </p>
+    <progress id="training-progress" value="0" max="100" style="width:200px; display:none;"></progress>
+    <span id="loss-display" style="margin-left: 10px; font-family: monospace;"></span>
+    <hr>
+    <p>context</p>
+    <p><textarea id="context">hello</textarea></p>
+    <br>
+    <p><button onclick="generateText()">generate text</button></p>
+    <p><div id="output" style="text-align: center;">click train model with your data, then you can generate</div></p>
 
 <script>
 let chartoidx = {};
 let idxtochar = {};
 let vocabsize = 0;
+let trainedrrn = null;
 
-function preproccess(inpu) {
-    const uniquechars = Array.from(new Set(inpu))
-    vocabsize = uniquechars.length
+function preproccess(inpu, preserveExisting = false) {
+    const uniquechars = Array.from(new Set(inpu));
+
+    if (!preserveExisting || !trainedrrn) {
+        vocabsize = uniquechars.length;
+        chartoidx = {};
+        idxtochar = {};
+        uniquechars.forEach((char, index) => {
+            chartoidx[char] = index;
+            idxtochar[index] = char;
+        });
+        return;
+    }
+
+    let nextIndex = Object.keys(chartoidx).length;
+    uniquechars.forEach((char) => {
+        if (chartoidx[char] === undefined) {
+            chartoidx[char] = nextIndex;
+            idxtochar[nextIndex] = char;
+            nextIndex++;
+        }
+    });
+    vocabsize = Object.keys(chartoidx).length;
+}
+
+function resetmodelstate() {
     chartoidx = {};
     idxtochar = {};
-    uniquechars.forEach((char, index) => {
-        chartoidx[char] = index
-        idxtochar[index] = char
-    })
+    vocabsize = 0;
+    trainedrrn = null;
+
+    document.getElementById("ledata").value = "";
+    document.getElementById("context").value = "";
+    document.getElementById("output").innerText = "model fully reset";
+
+    const progress = document.getElementById("training-progress");
+    progress.style.display = "none";
+    progress.value = 0;
+    document.getElementById("loss-display").innerText = "";
+}
+
+function extendmodelvocabulary(newVocabsize) {
+    if (!trainedrrn || newVocabsize <= trainedrrn.vocabsize) {
+        return;
+    }
+
+    const addedVocabsize = newVocabsize - trainedrrn.vocabsize;
+    const hiddenSize = trainedrrn.hiddensize;
+
+    for (let i = 0; i < hiddenSize; i++) {
+        const newWeights = Array.from({ length: addedVocabsize }, () => (Math.random() - 0.5) * 0.1);
+        trainedrrn.wxh[i].push(...newWeights);
+    }
+
+    for (let i = 0; i < addedVocabsize; i++) {
+        trainedrrn.why.push(Array.from({ length: hiddenSize }, () => (Math.random() - 0.5) * 0.1));
+        trainedrrn.by.push(0);
+    }
+
+    trainedrrn.vocabsize = newVocabsize;
 }
 
 class browserrnn {
     constructor(vocabsize, hiddensize = 20) {
-        this.hiddensize = hiddensize
-        this.vocabsize = vocabsize
-        this.wxh = Array.from({length: hiddensize}, () => Array(vocabsize).fill(0).map(() => Math.random() - 0.5) * 0.1)
-        this.whh = Array.from({length: hiddensize}, () => Array(hiddensize).fill(0).map(() => Math.random() - 0.5) * 0.1)
-        this.why = Array.from({length: vocabsize}, () => Array(hiddensize).fill(0).map(() => Math.random() - 0.5) * 0.1)
-        this.bh = new Array(hiddensize).fill(0)
-        this.by = new Array(vocabsize).fill(0)
+        this.hiddensize = hiddensize;
+        this.vocabsize = vocabsize;
+        this.wxh = Array.from({length: hiddensize}, () => Array(vocabsize).fill(0).map(() => (Math.random() - 0.5) * 0.1));
+        this.whh = Array.from({length: hiddensize}, () => Array(hiddensize).fill(0).map(() => (Math.random() - 0.5) * 0.1));
+        this.why = Array.from({length: vocabsize}, () => Array(hiddensize).fill(0).map(() => (Math.random() - 0.5) * 0.1));
+        this.bh = new Array(hiddensize).fill(0);
+        this.by = new Array(vocabsize).fill(0);
     }
-
     forward(hprev, xidx) {
         let h = [...this.bh];
         for (let i = 0; i < this.hiddensize; i++) {
             h[i] += this.wxh[i][xidx];
             for (let j = 0; j < this.hiddensize; j++) {
-                h[i] += this.whh[i][j] * hprev[j]
+                h[i] += this.whh[i][j] * hprev[j];
             }
-            h[i] = Math.tanh(h[i])
+            h[i] = Math.tanh(h[i]);
         }
-
-        let y = [...this.by]
+        
+        let y = [...this.by];
         for (let i = 0; i < this.vocabsize; i++) {
             for (let j = 0; j < this.hiddensize; j++) {
-                y[i] += this.why[i][j] * h[j]
+                y[i] += this.why[i][j] * h[j];
+            }
+        }
+        
+        let expy = y.map(Math.exp);
+        let sumexpy = expy.reduce((a, b) => a + b, 1e-8);
+        let probs = expy.map(val => val / sumexpy);
+        
+        return {h, probs};
+    }
+    trainerstep(inputs, targets, learningRate = 0.05) {
+        let xs = {}, hs = {}, ys = {}, ps = {};
+        hs[-1] = new Array(this.hiddensize).fill(0);
+        let loss = 0;
+        for (let t = 0; t < inputs.length; t++) {
+            xs[t] = inputs[t];
+            let step = this.forward(hs[t-1], xs[t]);
+            hs[t] = step.h;
+            ps[t] = step.probs;
+            loss -= Math.log(Math.max(ps[t][targets[t]], 1e-15));
+        }
+        let dwxh = Array.from({length: this.hiddensize}, () => Array(this.vocabsize).fill(0));
+        let dwhh = Array.from({length: this.hiddensize}, () => Array(this.hiddensize).fill(0));
+        let dwhy = Array.from({length: this.vocabsize}, () => Array(this.hiddensize).fill(0));
+        let dbh = new Array(this.hiddensize).fill(0);
+        let dby = new Array(this.vocabsize).fill(0);
+        let dhnext = new Array(this.hiddensize).fill(0);
+        for (let t = inputs.length - 1; t >= 0; t--) {
+            let dy = [...ps[t]];
+            dy[targets[t]] -= 1; 
+            for (let i = 0; i < this.vocabsize; i++) {
+                dby[i] += dy[i];
+                for (let j = 0; j < this.hiddensize; j++) {
+                    dwhy[i][j] += dy[i] * hs[t][j];
+                }
+            }
+
+            let dh = new Array(this.hiddensize).fill(0);
+            for (let i = 0; i < this.hiddensize; i++) {
+                for (let j = 0; j < this.vocabsize; j++) {
+                    dh[i] += this.why[j][i] * dy[j];
+                }
+                dh[i] += dhnext[i]; 
+            }
+            let dhraw = new Array(this.hiddensize).fill(0);
+            for (let i = 0; i < this.hiddensize; i++) {
+                dhraw[i] = (1 - hs[t][i] * hs[t][i]) * dh[i];
+            }
+
+            for (let i = 0; i < this.hiddensize; i++) {
+                dbh[i] += dhraw[i];
+                dwxh[i][xs[t]] += dhraw[i];
+                for (let j = 0; j < this.hiddensize; j++) {
+                    dwhh[i][j] += dhraw[i] * hs[t-1][j];
+                }
+            }
+            dhnext = new Array(this.hiddensize).fill(0);
+            for (let i = 0; i < this.hiddensize; i++) {
+                for (let j = 0; j < this.hiddensize; j++) {
+                    dhnext[i] += this.whh[j][i] * dhraw[j];
+                }
+            }
+        }
+        const clippy = 5;
+        const  clipgradi = (g) => Math.max(Math.min(g,  clippy), - clippy);
+        for (let i = 0; i < this.hiddensize; i++) {
+            this.bh[i] -= learningRate *  clipgradi(dbh[i]);
+            for (let j = 0; j < this.vocabsize; j++) {
+                this.wxh[i][j] -= learningRate *  clipgradi(dwxh[i][j]);
+            }
+            for (let j = 0; j < this.hiddensize; j++) {
+                this.whh[i][j] -= learningRate *  clipgradi(dwhh[i][j]);
+            }
+        }
+        for (let i = 0; i < this.vocabsize; i++) {
+            this.by[i] -= learningRate *  clipgradi(dby[i]);
+            for (let j = 0; j < this.hiddensize; j++) {
+                this.why[i][j] -= learningRate *  clipgradi(dwhy[i][j]);
             }
         }
 
-        let expy = y.map(Math.exp)
-        let sumexpy = expy.reduce((a, b) => a + b, 0)
-        let probs = expy.map(val => val / sumexpy)
-        return {h, probs}
+        return loss / inputs.length;
     }
 }
 
 function generatetext(model, context, length = 50) {
-    let h = new Array(model.hiddensize).fill(0)
+    let h = new Array(model.hiddensize).fill(0);
     let currentchar = context[0];
+    
     for (let t = 0; t < context.length; t++) {
-        let xidx = chartoidx[context[t]] || 0;
+        let xidx = chartoidx[context[t]] !== undefined ? chartoidx[context[t]] : 0;
         let step = model.forward(h, xidx);
         h = step.h;
         currentchar = context[t];
     }
     let result = context;
     for (let t = 0; t < length; t++) {
-        let xidx = chartoidx[currentchar] || 0;
+        let xidx = chartoidx[currentchar] !== undefined ? chartoidx[currentchar] : 0;
         let step = model.forward(h, xidx);
         h = step.h;
         
@@ -83,7 +233,7 @@ function generatetext(model, context, length = 50) {
         for (let i = 0; i < step.probs.length; i++) {
             cumulitiveprob += step.probs[i];
             if (r <= cumulitiveprob) {
-                nextidx = i; 
+                nextidx = i;
                 break;
             }
         }
@@ -93,19 +243,133 @@ function generatetext(model, context, length = 50) {
     return result;
 }
 
-function runny() {
+function exportlemodel() {
+    if (!trainedrrn) {
+        document.getElementById("output").innerText = "train a model first";
+        return;
+    }
+
+    const payload = {
+        version: 1,
+        vocabsize,
+        hiddensize: trainedrrn.hiddensize,
+        chartoidx,
+        idxtochar,
+        model: {
+            wxh: trainedrrn.wxh,
+            whh: trainedrrn.whh,
+            why: trainedrrn.why,
+            bh: trainedrrn.bh,
+            by: trainedrrn.by
+        }
+    };
+
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "browserrnn-model.json";
+    link.click();
+    URL.revokeObjectURL(url);
+    document.getElementById("output").innerText = "model exported";
+}
+
+function importmodelromfiels(event) {
+    const file = event.target.files[0];
+    if (!file) {
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function () {
+        try {
+            const payload = JSON.parse(reader.result);
+            if (!payload || !payload.model) {
+                throw new Error("invalid model file");
+            }
+
+            chartoidx = payload.chartoidx || {};
+            idxtochar = payload.idxtochar || {};
+            vocabsize = Number(payload.vocabsize || Object.keys(chartoidx).length || 0);
+            trainedrrn = new browserrnn(vocabsize, Number(payload.hiddensize || 32));
+
+            trainedrrn.wxh = payload.model.wxh || trainedrrn.wxh;
+            trainedrrn.whh = payload.model.whh || trainedrrn.whh;
+            trainedrrn.why = payload.model.why || trainedrrn.why;
+            trainedrrn.bh = payload.model.bh || trainedrrn.bh;
+            trainedrrn.by = payload.model.by || trainedrrn.by;
+
+            document.getElementById("output").innerText = "model imported";
+        } catch (error) {
+            document.getElementById("output").innerText = `could not import model: ${error.message}`;
+        } finally {
+            event.target.value = "";
+        }
+    };
+    reader.readAsText(file);
+}
+
+async function trainlemodel() {
     const textin = document.getElementById("ledata").value;
     const context = document.getElementById("context").value;
-
-    if (textin.length < 2) {
+    
+    if (textin.length < 3) {
         document.getElementById("output").innerText = "pls make training data longer";
         return;
     }
 
-    preproccess(textin + context); 
-    const rnn = new browserrnn(vocabsize, 16);
+    const  pogresst = document.getElementById("training-progress");
+    const lossDisplay = document.getElementById("loss-display");
     
-    const generatedtext = generatetext(rnn, context, 50);
+     pogresst.style.display = "inline";
+     pogresst.value = 0;
+    document.getElementById("output").innerText = "training...";
+
+    preproccess(textin + context, Boolean(trainedrrn));
+
+    if (!trainedrrn) {
+        trainedrrn = new browserrnn(vocabsize, 32);
+    } else {
+        extendmodelvocabulary(vocabsize);
+    }
+
+    const fullesttex = textin;
+    const encoderer = Array.from(fullesttex).map(c => chartoidx[c]);
+
+    const totalepoch = Number(document.getElementById("epoch-slider").value) || 300;
+    const squqleng = 10; 
+
+    for (let epoch = 0; epoch < totalepoch; epoch++) {
+        let biggyloos = 0;
+        let steps = 0;
+        for (let p = 0; p < encoderer.length - squqleng - 1; p += squqleng) {
+            let inputs = encoderer.slice(p, p + squqleng);
+            let targets = encoderer.slice(p + 1, p + squqleng + 1);
+
+            let loss = trainedrrn.trainerstep(inputs, targets, 0.1);
+            biggyloos += loss;
+            steps++;
+        }
+
+        let averageLoss = biggyloos / (steps || 1);
+        pogresst.value = ((epoch + 1) / totalepoch) * 100;
+        lossDisplay.innerText = `Epoch: ${epoch+1}/${totalepoch} | Loss: ${averageLoss.toFixed(4)}`;
+        await new Promise(resolve => setTimeout(resolve, 1));
+    }
+
+    document.getElementById("output").innerText = "model trained yay! now try generating text.";
+    lossDisplay.innerText += " (Done)";
+}
+
+function generateText() {
+    if (!trainedrrn) {
+        document.getElementById("output").innerText = "pls train it first";
+        return;
+    }
+    const context = document.getElementById("context").value;
+    const generatedtext = generatetext(trainedrrn, context, 100);
     document.getElementById("output").innerText = generatedtext;
 }
 </script>
+</body>
+</html>
