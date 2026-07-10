@@ -87,15 +87,15 @@ function extendmodelvocabulary(newVocabsize) {
         return;
     }
 
-    const addedVocabsize = newVocabsize - trainedrrn.vocabsize;
+    const adgedvoclabsize = newVocabsize - trainedrrn.vocabsize;
     const hiddenSize = trainedrrn.hiddensize;
 
     for (let i = 0; i < hiddenSize; i++) {
-        const newWeights = Array.from({ length: addedVocabsize }, () => (Math.random() - 0.5) * 0.1);
+        const newWeights = Array.from({ length: adgedvoclabsize }, () => (Math.random() - 0.5) * 0.1);
         trainedrrn.wxh[i].push(...newWeights);
     }
 
-    for (let i = 0; i < addedVocabsize; i++) {
+    for (let i = 0; i < adgedvoclabsize; i++) {
         trainedrrn.why.push(Array.from({ length: hiddenSize }, () => (Math.random() - 0.5) * 0.1));
         trainedrrn.by.push(0);
     }
