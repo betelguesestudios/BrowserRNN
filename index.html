@@ -41,6 +41,7 @@
         <summary>What is this?</summary>
         <p>A RNN (Recurrent Neural Network) is a type of AI model that you can train from scratch that is very good at making text! In this demo, you can train, import, export, and use RNNs in your browser!</p>
         <p>Warning: It may not work on older devices that don't support JS or are just generally laggy</p>
+        <p>It uses vanilla JS to train and run the models, which should give the best performance!</p>
     </details></strong>
     <strong>
         <details>
@@ -69,6 +70,12 @@
         <details>
             <summary>Who can use this?</summary>
             <p>Everyone! Even if you have a terrible computer, you can still use this program! It even works on iphones!</p>
+        </details>
+    </strong>
+    <strong>
+        <details>
+            <summary>Why?</summary>
+            <p>I always disliked teachable machine because they never added a text model, which I thought was the most important thing ever for some reason.</p>
         </details>
     </strong>
     <p>Training data</p>
@@ -108,7 +115,7 @@ const lengthsliderlol = document.getElementById('lengt-slide')
 function presett() {
     const td = document.getElementById("ledata")
     const prom = document.getElementById("context")
-    td.innerText = "What is 1+1? 2! <eot> What is 2+2? 4! <eot> What is 4+4? 8! <eot> What is 2+1? 3! <eot> What is 3+3? 6! <eot>"
+    td.innerText = "What is 1+1? 2! <eot> What is 2+2? 4! <eot> What is 4+4? 8! <eot> What is 2+1? 3! <eot> What is 3+3? 6! <eot> What is 12+12? 24! <eot> What is 1+2? 3! <eot> What is 6+5? 11! <eot> What is 7+11? 18! <eot> What is 18+2? 20! <eot> What is 20+1? 21! <eot> What is 21+1? 22! <eot> What is 22+1? 23! <eot> What is 3+1? 4! <eot> What is 4+1? 5 <eot> What is 5+1? 6! <eot> What is 6+1? 7! <eot> What is 7+1? 8! <eot> What is 8+1? 9! <eot> What is 9+1? 10! <eot> What is 10+1? 11! <eot> What is 11+1? 12! <eot> What is 12+1? 13! <eot> What is 13+1? 14! <eot>"
     prom.innerText = "What is 1+1?"
     
 }
