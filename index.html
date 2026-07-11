@@ -48,10 +48,12 @@
             <p>Training data: What the AI learns off</p>
             <p>Epochs: How many times the AI goes over the training data (the more epochs, the smarter it is! but it takes longer to train)</p>
             <p>Train model: Start training. It will train over the model unless reset everything is pressed to reset the model</p>
+            <p>When the model is training, you will see Epoch __/__ | Loss: ___. The Epoch section shows you how many epochs you have done, and how many you have left. The loss is not too important unless you know what you are doing. Most of us don't!</p>
             <p>Export model: Export the entire model to share with your friends!</p>
             <p>Import model: Import a model from your friends</p>
             <p>Reset everything: Resets the entire model</p>
             <p>Context: The "prompt" for the model. The AI will continue whatever you put here</p>
+            <p>Output token length: Sets the length (in characters) of what the ai can say. eg having output token length set to 1000 would make the AI able to say 1000 characters</p>
             <p>Generate text: Makes the model run using context.</p>
             <button onclick="presett()">Use example training data and prompt</button>
             <p>If the example from the button looks like garbage, train it more! Write more questions and answers!</p>
@@ -74,7 +76,7 @@
     <br>
     <p>
         <label for="epoch-slider">Epochs: <span id="epoch-value">300</span></label>
-        <input id="epoch-slider" type="range" min="50" max="1000" step="50" value="300" oninput="document.getElementById('epoch-value').innerText = this.value">
+        <input id="epoch-slider" type="range" min="1" max="1000" step="50" value="300" oninput="document.getElementById('epoch-value').innerText = this.value">
     </p>
     <p><button onclick="trainlemodel()">Train model</button></p>
     <p>
@@ -84,10 +86,14 @@
         <button onclick="resetmodelstate()">Reset everything</button>
     </p>
     <p><progress id="training-progress" value="0" max="100" style="width:200px; display:none;"></progress>
-    <span id="loss-display" style='margin-left: 10px; font-family: "Share Tech", sans-serif; color: white;'></span></p>
+    <span id="loss-display" style='margin-left: 10px; font-family: "Share Tech", sans-serif; color: white;'></span>
     <hr>
     <p>Context</p>
     <p><textarea id="context">hello</textarea></p>
+    <p>
+        <label for="lengt-slide">Output token length: <span id="length-val">100</span></label>
+        <input id="lengt-slide" type="range" min="5" max="1000" step="1" value="100" oninput="document.getElementById('length-val').innerText = this.value">
+    </p>
     <br>
     <p><button onclick="generateText()">generate text</button></p>
     <p><div id="output" style='text-align: center; color: white; font-family: "Share Tech", sans-serif;'>click train model with your data, then you can generate</div></p>
@@ -97,6 +103,8 @@ let chartoidx = {};
 let idxtochar = {};
 let vocabsize = 0;
 let trainedrrn = null;
+const lengthsliderlol = document.getElementById('lengt-slide')
+
 function presett() {
     const td = document.getElementById("ledata")
     const prom = document.getElementById("context")
@@ -274,13 +282,13 @@ class browserrnn {
     }
 }
 
-function truncateAtEotMarker(text) {
+function truncatateots(text) {
     const markerIndex = text.indexOf("<eot>");
     return markerIndex === -1 ? text : text.slice(0, markerIndex);
 }
 
 function generatetext(model, context, length = 50) {
-    const safeacotnext = truncateAtEotMarker(context);
+    const safeacotnext = truncatateots(context);
     let h = new Array(model.hiddensize).fill(0);
     let currentchar = safeacotnext[0] || " ";
     
@@ -441,7 +449,7 @@ function generateText() {
         return;
     }
     const context = document.getElementById("context").value;
-    const generatedtext = generatetext(trainedrrn, context, 100);
+    const generatedtext = generatetext(trainedrrn, context, lengthsliderlol.value);
     document.getElementById("output").innerText = generatedtext;
 }
 </script>
